@@ -21,7 +21,7 @@ Die Daten schützen der Login und die Zugriffsregeln aus `supabase/setup.sql`: N
 ## Aufrufen und installieren
 
 Nach dem Hochladen läuft die App unter
-**https://martschwz.github.io/gebet/**
+**https://martschwz.github.io/Gebet/**
 
 Einmalig auf github.com im Repository: **Settings → Pages → Source: Deploy from a branch**, Branch **main**, Ordner **/ (root)** → **Save**. Für kostenloses GitHub Pages muss das Repository öffentlich sein. Deine Gebete stehen nicht im Code, sondern geschützt in Supabase.
 
