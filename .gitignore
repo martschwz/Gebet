@@ -1,0 +1,7 @@
+# Persönliche Daten (Exporte) niemals hochladen
+daten/
+*.json.bak
+.claude/
+Thumbs.db
+desktop.ini
+.DS_Store
