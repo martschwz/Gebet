@@ -1,7 +1,7 @@
 // Service Worker des Gebetsbuchs: hält die App-Dateien vor, damit sie auch bei schlechtem Netz startet.
 // Daten (Supabase) laufen immer direkt über das Netz.
 // Nach Änderungen an den App-Dateien die Versionsnummer erhöhen.
-const CACHE = 'gebetsbuch-v1';
+const CACHE = 'gebetsbuch-v2';
 const ASSETS = ['./', './index.html', './app.js', './config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

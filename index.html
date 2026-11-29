@@ -202,6 +202,23 @@ table.plan th:first-child,table.plan td:first-child{text-align:left}
 .katrow input[type=text]{flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .katrow select{padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
+
+/* Import & Scan */
+.scanrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scanrow .st{color:var(--muted);font-size:.85em}
+.scanrow .st.warn{color:var(--gold)}
+.imp-src{display:flex;flex-direction:column;gap:8px}
+.imp-src textarea{width:100%;min-height:160px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--f-serif);font-size:1rem;line-height:1.5;resize:vertical}
+.imp-list{display:flex;flex-direction:column;gap:8px}
+.imp-item{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.imp-item.off{opacity:.55}
+.imp-item input[type=checkbox]{margin-top:10px;width:18px;height:18px;flex:none}
+.imp-item .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.imp-item input[type=text]{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-family:var(--f-serif);font-weight:600}
+.imp-item details summary{cursor:pointer;color:var(--muted);font-size:.85em}
+.imp-item .txt{font-family:var(--f-serif);white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem}
+.imp-item .m{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:.82em}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;font-size:inherit;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -257,6 +274,9 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
 
 <div class="shade" id="shade" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="scanFile" accept="image/*" hidden>
+<input type="file" id="scanMulti" accept="image/*" multiple hidden>
+<input type="file" id="impText" accept=".txt,.md,.text,text/plain,text/markdown" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>

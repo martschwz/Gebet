@@ -375,8 +375,8 @@ function viewVerse(){
 }
 function viewGebete(){
   const list=gebete.slice().sort((a,b)=>(b.favorit?1:0)-(a.favorit?1:0)||String(a.titel).localeCompare(String(b.titel),'de'));
-  const h=`<div class="section-h"><h2>Gebete</h2><button class="btn primary" type="button" data-new="gebet">+ Gebet</button></div>`;
-  if(!list.length)return h+emptyBox('Noch keine Gebete','Sammle eigene und überlieferte Gebete, Psalmen und Liedtexte. Favoriten erscheinen auf der Heute-Seite.');
+  const h=`<div class="section-h"><h2>Gebete</h2><div class="row"><button class="btn" type="button" data-act="imp-open">Importieren / Scannen</button><button class="btn primary" type="button" data-new="gebet">+ Gebet</button></div></div>`;
+  if(!list.length)return h+emptyBox('Noch keine Gebete','Sammle eigene und überlieferte Gebete, Psalmen und Liedtexte. Favoriten erscheinen auf der Heute-Seite. Viele Gebete auf einmal übernimmst du mit „Importieren / Scannen“: Text einfügen, Textdatei wählen oder Buchseiten fotografieren.');
   return h+`<div class="list">${list.map(gebetItem).join('')}</div>`;
 }
 function viewGedanken(){
@@ -586,14 +586,14 @@ const FORMS={
       return {titel:t,text:val('text'),personen:splitList(val('personen')),kategorie:val('kategorie'),erstellt:val('erstellt')||todayIso(),taeglich:$('#f-taeglich').checked,tags:splitList(val('tags'))};}},
   vers:{coll:C.vers,arr:()=>verse,title:'Bibelvers',blank:()=>({stelle:'',text:'',datum:todayIso(),notiz:'',tags:[],anliegen:[]}),
     fields:x=>`<div class="two">${fText('stelle','Bibelstelle',x.stelle,'z. B. Psalm 23,1',true)}${fDate('datum','Gezogen am',x.datum)}</div>
-      ${fArea('text','Text',x.text,'Der Vers im Wortlaut')}
+      ${fArea('text','Text',x.text,'Der Vers im Wortlaut',false,'',true)}
       ${fArea('notiz','Was er mir sagt',x.notiz,'Dein Gedanke zu diesem Vers (optional)')}
       ${fLinks(x.anliegen)}${fList('tags','Schlagwörter',x.tags,allTags(),'mit Komma trennen, optional')}`,
     read:()=>{const s=val('stelle');if(!s)return'Bitte gib die Bibelstelle an.';
       return {stelle:s,text:val('text'),datum:val('datum'),notiz:val('notiz'),anliegen:readLinks(),tags:splitList(val('tags'))};}},
   gebet:{coll:C.gebet,arr:()=>gebete,title:'Gebet',blank:()=>({titel:'',text:'',quelle:'',favorit:false,tags:[]}),
     fields:x=>`${fText('titel','Titel',x.titel,'z. B. Vaterunser, Morgengebet, Psalm 139',true)}
-      ${fArea('text','Gebet',x.text,'',false,'min-height:220px')}
+      ${fArea('text','Gebet',x.text,'',false,'min-height:220px',true)}
       ${fText('quelle','Quelle',x.quelle,'z. B. eigenes Gebet, Dietrich Bonhoeffer, Gotteslob 6')}
       <label class="row"><input type="checkbox" id="f-favorit" ${x.favorit?'checked':''}> Favorit (erscheint auf der Heute-Seite)</label>
       ${fList('tags','Schlagwörter',x.tags,allTags(),'mit Komma trennen, optional')}`,
@@ -609,7 +609,8 @@ const FORMS={
 const val=k=>{const el=$('#f-'+k);return el?el.value.trim():'';};
 const fText=(k,l,v,ph,af)=>`<div class="field"><label for="f-${k}">${l}</label><input type="text" id="f-${k}" value="${esc(v)}" placeholder="${esc(ph||'')}" ${af?'autofocus':''}></div>`;
 const fDate=(k,l,v)=>`<div class="field"><label for="f-${k}">${l}</label><input type="date" id="f-${k}" value="${esc(v||'')}"></div>`;
-const fArea=(k,l,v,ph,af,st)=>`<div class="field"><label for="f-${k}">${l}</label><textarea id="f-${k}" placeholder="${esc(ph||'')}" ${af?'autofocus':''} ${st?`style="${st}"`:''}>${esc(v||'')}</textarea></div>`;
+const fArea=(k,l,v,ph,af,st,scan)=>`<div class="field"><label for="f-${k}">${l}</label><textarea id="f-${k}" placeholder="${esc(ph||'')}" ${af?'autofocus':''} ${st?`style="${st}"`:''}>${esc(v||'')}</textarea>
+  ${scan?`<div class="scanrow"><button type="button" class="btn small" data-act="scan" data-k="${k}">📷 Text aus Foto</button><span class="st" id="scanst-${k}" aria-live="polite"></span></div>`:''}</div>`;
 const fList=(k,l,v,sugg,hint)=>`<div class="field"><label for="f-${k}">${l}</label><input type="text" id="f-${k}" value="${esc((v||[]).join(', '))}" autocomplete="off">
   ${hint?`<span class="hint">${esc(hint)}</span>`:''}
   ${sugg.length?`<div class="sugg">${sugg.slice(0,30).map(s=>`<button type="button" data-act="sugg" data-k="${k}" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>`:''}</div>`;
@@ -700,6 +701,16 @@ document.addEventListener('click',async e=>{
       try{await delDoc(coll,fid);}catch(err){drawSheet();break;}
       while(sheetStack.length&&sheetStack[sheetStack.length-1].exists&&!sheetStack[sheetStack.length-1].exists())sheetStack.pop();
       drawSheet();toast('Gelöscht');break;}
+    case 'scan':if(ocrBusy)break;scanTarget=t.dataset.k;$('#scanFile').click();break;
+    case 'scan-join':{const ta=$('#f-'+t.dataset.k);if(ta){ta.value=joinLines(ta.value);}t.remove();break;}
+    case 'imp-open':openImport();break;
+    case 'imp-file':$('#impText').click();break;
+    case 'imp-scan':if(!ocrBusy)$('#scanMulti').click();break;
+    case 'imp-mode':imp.mode=v;reparseImport();break;
+    case 'imp-join':{const ta=$('#imp-raw');ta.value=joinLines(ta.value);imp.raw=ta.value;reparseImport();break;}
+    case 'imp-merge':mergeImport(Number(t.dataset.i));break;
+    case 'imp-all':imp.items.forEach(it=>it.on=v==='1');drawImpPreview();break;
+    case 'imp-save':await saveImport();break;
     case 'sugg':{const inp=$('#f-'+t.dataset.k);const cur=splitList(inp.value);if(!cur.includes(v))cur.push(v);inp.value=cur.join(', ');t.remove();break;}
     case 'answer-edit':detailUi.answer=true;drawSheet();setTimeout(()=>{const f=$('#ansForm');if(f)f.scrollIntoView({block:'nearest',behavior:'smooth'});},30);break;
     case 'answer-cancel':detailUi.answer=false;drawSheet();break;
@@ -752,6 +763,225 @@ $('#fabBtn').addEventListener('click',()=>{const m=$('#fabMenu');m.hidden=!m.hid
 let qTimer=null;
 $('#q').addEventListener('input',e=>{clearTimeout(qTimer);qTimer=setTimeout(()=>{ui.q=e.target.value;render();},150);});
 $('#qClear').addEventListener('click',()=>{ui.q='';$('#q').value='';render();$('#q').focus();});
+
+/* ======================= Texterkennung (Foto → Text) ======================= */
+// Läuft komplett im Browser (Tesseract). Fotos verlassen das Gerät nicht; geladen werden nur
+// Programm und deutsche Sprachdaten (einmalig, danach im Browser zwischengespeichert).
+const TESS={
+  script:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+  workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+  corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+  langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/deu@1.0.0/4.0.0_best_int',
+  ...(cfg.tesseract||{})};
+let ocrBusy=false,scanTarget='',tessLoad=null,tessWorker=null,ocrProgress=()=>{};
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve();
+  if(!tessLoad)tessLoad=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=TESS.script;sc.onload=res;
+    sc.onerror=()=>{tessLoad=null;sc.remove();rej(new Error('Die Texterkennung konnte nicht geladen werden. Besteht eine Internetverbindung?'));};document.head.appendChild(sc);});
+  return tessLoad;
+}
+const OCR_STEPS={'loading tesseract core':'Lade Texterkennung','initializing tesseract':'Starte Texterkennung','loading language traineddata':'Lade deutsche Sprachdaten',
+  'loading language traineddata (from cache)':'Lade deutsche Sprachdaten','initializing api':'Starte Texterkennung','recognizing text':'Erkenne Text'};
+async function getWorker(){
+  if(tessWorker)return tessWorker;
+  await loadTesseract();
+  tessWorker=window.Tesseract.createWorker('deu',1,{workerPath:TESS.workerPath,corePath:TESS.corePath,langPath:TESS.langPath,
+    logger:m=>{const n=OCR_STEPS[m.status];if(n)ocrProgress(n+(m.progress&&m.progress<1?' … '+Math.round(m.progress*100)+' %':' …'));}})
+    .catch(e=>{tessWorker=null;throw e;});
+  return tessWorker;
+}
+async function prepImage(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    const max=2400,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c;
+  }catch(e){throw new Error('Das Bild konnte nicht gelesen werden. Bitte als JPG oder PNG versuchen.');}
+  finally{URL.revokeObjectURL(url);}
+}
+function cleanOcr(t){
+  return String(t||'').replace(/\r/g,'')
+    .replace(/(\p{L})[-¬­]\n(\p{Ll})/gu,'$1$2')          // Silbentrennung am Zeilenende
+    .split('\n').map(l=>l.replace(/\s+$/,'').replace(/^\s*[|]\s*$/,'')).filter(l=>!/^\s*\d{1,4}\s*$/.test(l)) // Seitenzahlen
+    .join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+// Zeilenumbrüche innerhalb von Absätzen entfernen (für Fließtext aus Büchern)
+function joinLines(t){return String(t||'').split(/\n\s*\n/).map(p=>p.split('\n').map(l=>l.trim()).filter(Boolean).join(' ')).join('\n\n');}
+async function ocrFiles(files,report){
+  ocrBusy=true;ocrProgress=report;const out=[];let low=false;
+  try{
+    report('Lade Texterkennung …');
+    const w=await getWorker();
+    for(let i=0;i<files.length;i++){
+      const pre=files.length>1?`Foto ${i+1} von ${files.length}: `:'';ocrProgress=s=>report(pre+s);
+      report(pre+'Bereite Foto vor …');
+      const {data}=await w.recognize(await prepImage(files[i]));
+      if(data.confidence<60)low=true;out.push(cleanOcr(data.text));
+    }
+  }finally{ocrBusy=false;ocrProgress=()=>{};}
+  return {texts:out,low};
+}
+$('#scanFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!scanTarget)return;
+  const k=scanTarget,st=()=>$('#scanst-'+k),say=(m,warn)=>{const el=st();if(el){el.textContent=m;el.classList.toggle('warn',!!warn);}};
+  const btn=document.querySelector(`[data-act="scan"][data-k="${k}"]`);if(btn)btn.disabled=true;
+  try{
+    const {texts,low}=await ocrFiles([f],m=>say(m));const txt=texts[0];
+    const ta=$('#f-'+k);if(!ta)return;
+    if(!txt){say('Kein Text erkannt. Tipp: Seite gerade, hell und formatfüllend fotografieren.',true);return;}
+    let body=txt;
+    const ti=$('#f-titel');
+    if(ti&&!ti.value.trim()){const lines=txt.split('\n');if(lines.length>2&&lines[0].length<=70&&!/[.,;:]$/.test(lines[0])){ti.value=lines[0].trim();body=lines.slice(1).join('\n').trim();}}
+    ta.value=ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n\n'+body:body;
+    say(low?'Text eingefügt. Die Erkennung war unsicher, bitte genau prüfen.':'Text eingefügt, bitte kurz prüfen.',low);
+    const row=st()&&st().parentElement;
+    if(row&&/\n(?!\n)/.test(body)&&!row.querySelector('[data-act="scan-join"]'))row.insertAdjacentHTML('beforeend',`<button type="button" class="btn small ghost" data-act="scan-join" data-k="${k}">Zeilenumbrüche entfernen</button>`);
+  }catch(err){say(err.message||String(err),true);}
+  finally{const b=document.querySelector(`[data-act="scan"][data-k="${k}"]`);if(b)b.disabled=false;}
+});
+
+/* ======================= Gebete importieren ======================= */
+let imp={raw:'',mode:'auto',items:[],quelle:'',tags:''};
+const SEP_RE=/^\s*(-{3,}|\*{3,}|_{3,}|={3,}|~{3,})\s*$/;
+function isHeading(lines,i){
+  const l=lines[i].trim();if(!l)return false;
+  if(/^#{1,6}\s+\S/.test(l))return true;
+  const prevBlank=i===0||!lines[i-1].trim();
+  // Danach muss Text folgen, direkt oder nach einer Leerzeile
+  const nextText=!!(lines[i+1]||'').trim()||(!(lines[i+1]||'').trim()&&!!(lines[i+2]||'').trim());
+  // Texterkennung verschluckt oft die Leerzeile davor: dann reicht ein Satzende davor plus Leerzeile danach
+  const afterSentence=i>0&&/[.!?]$/.test(lines[i-1].trim())&&!(lines[i+1]||'').trim()&&!!(lines[i+2]||'').trim();
+  if(!(prevBlank||afterSentence)||!nextText)return false;
+  if(l.length<=60&&l===l.toLocaleUpperCase('de')&&/\p{Lu}/u.test(l))return true;
+  // Kurze Zeile ohne Satzzeichen, z. B. „Gebet am Morgen“, „Psalm 23“
+  return l.length<=50&&l.split(/\s+/).length<=6&&!/[,;]/.test(l)&&!/[.:!?)“"«»]$/.test(l);
+}
+function autoTitle(text){const w=String(text).replace(/\s+/g,' ').trim().split(' ');return w.slice(0,6).join(' ').replace(/[,;:.]$/,'')+(w.length>6?' …':'');}
+function toItem(block){
+  const lines=block.replace(/\s+$/,'').split('\n');while(lines.length&&!lines[0].trim())lines.shift();
+  if(!lines.length)return null;
+  const first=lines[0].trim(),md=/^#{1,6}\s+/.test(first),firstClean=first.replace(/^#{1,6}\s+/,'');
+  const rest=lines.slice(1).join('\n').replace(/^\s*\n/,'').trim();
+  let titel,text;
+  if(rest&&(md||(firstClean.length<=70&&!/[,;:]$/.test(firstClean)&&(lines.length>2||!/[.!?]$/.test(firstClean))))){titel=firstClean;text=rest;}
+  else{text=lines.join('\n').replace(/^#{1,6}\s+/,'').trim();titel=autoTitle(text);}
+  const dup=gebete.some(g=>norm(g.titel)===norm(titel));
+  return {titel,text,on:!dup,dup};
+}
+function splitPrayers(raw,mode){
+  const t=String(raw||'').replace(/\r/g,'').trim();if(!t)return{items:[],used:mode};
+  const lines=t.split('\n');
+  let used=mode;
+  if(mode==='auto')used=lines.some((l,i)=>SEP_RE.test(l)||isHeading(lines,i))?'ueberschrift':'leerzeile';
+  let blocks=[];
+  if(used==='eins')blocks=[t];
+  else{
+    // Trennlinien (---, ***, ===) trennen immer
+    const parts=[];let cur=[];lines.forEach(l=>{if(SEP_RE.test(l)){parts.push(cur);cur=[];}else cur.push(l);});parts.push(cur);
+    parts.forEach(pl=>{
+      if(used==='leerzeile'){blocks.push(...pl.join('\n').split(/\n\s*\n/));return;}
+      let b=[];pl.forEach((l,i)=>{if(isHeading(pl,i)&&b.some(x=>x.trim())){blocks.push(b.join('\n'));b=[];}b.push(l);});blocks.push(b.join('\n'));
+    });
+  }
+  return {items:blocks.map(toItem).filter(Boolean),used};
+}
+function openImport(){
+  imp={raw:'',mode:'auto',items:[],quelle:'',tags:''};
+  openSheet({kind:'form',render:()=>sheetHead('Gebete importieren')+`<div class="sheet-b">
+      <div class="imp-src">
+        <p class="muted small">Text einfügen (z. B. aus Word, einer E-Mail oder Webseite), eine Textdatei wählen oder Buchseiten fotografieren. Die Gebete werden automatisch getrennt; vor dem Speichern kannst du alles prüfen.</p>
+        <div class="row"><button type="button" class="btn" data-act="imp-scan">📷 Fotos scannen</button><button type="button" class="btn" data-act="imp-file">Textdatei wählen</button></div>
+        <span class="muted small" id="imp-status" aria-live="polite"></span>
+        <label class="lbl small" for="imp-raw" style="font-weight:600">Text</label>
+        <textarea id="imp-raw" placeholder="Vaterunser&#10;Vater unser im Himmel, …&#10;&#10;Morgengebet&#10;Herr, ich danke dir …"></textarea>
+        <div class="row small"><span class="muted">Trennen nach:</span>
+          ${[['auto','Automatisch'],['ueberschrift','Überschriften'],['leerzeile','Leerzeilen'],['eins','Alles ein Gebet']].map(([k,n])=>`<button type="button" class="chip" data-act="imp-mode" data-v="${k}" aria-pressed="false">${n}</button>`).join('')}
+          <button type="button" class="linkbtn" data-act="imp-join">Zeilenumbrüche in Absätzen entfernen</button></div>
+      </div>
+      <div id="imp-preview"></div>
+    </div>
+    <div class="sheet-f"><div class="row"><button type="button" class="btn primary" data-act="imp-save" id="imp-save" disabled>Speichern</button><button type="button" class="btn" data-act="sheet-back">Abbrechen</button></div></div>`,
+    after:s=>{const ta=s.querySelector('#imp-raw');ta.value=imp.raw;let tm=null;
+      ta.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{imp.raw=ta.value;reparseImport();},300);});
+      reparseImport();}
+  });
+}
+function reparseImport(){
+  const r=splitPrayers(imp.raw,imp.mode);imp.items=r.items;imp.used=r.used;
+  document.querySelectorAll('[data-act="imp-mode"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===imp.mode)));
+  drawImpPreview();
+}
+function drawImpPreview(){
+  const box=$('#imp-preview');if(!box)return;const it=imp.items;const n=it.filter(x=>x.on).length;
+  const btn=$('#imp-save');if(btn){btn.disabled=!n;btn.textContent=n?`${n} ${n===1?'Gebet':'Gebete'} speichern`:'Speichern';}
+  if(!it.length){box.innerHTML='';return;}
+  const usedTxt={ueberschrift:'getrennt nach Überschriften',leerzeile:'getrennt nach Leerzeilen',eins:'als ein Gebet'}[imp.used]||'';
+  box.innerHTML=`<div class="detail-block">
+    <div class="spread"><h3>Vorschau: ${it.length} ${it.length===1?'Gebet':'Gebete'} ${imp.mode==='auto'&&usedTxt?'('+usedTxt+')':''}</h3>
+      <span class="small"><button type="button" class="linkbtn" data-act="imp-all" data-v="1">alle</button> · <button type="button" class="linkbtn" data-act="imp-all" data-v="0">keine</button></span></div>
+    <div class="imp-list">${it.map((x,i)=>{const nl=x.text.split('\n').length;return `<div class="imp-item${x.on?'':' off'}">
+      <input type="checkbox" data-imp-on="${i}" ${x.on?'checked':''} aria-label="Gebet ${i+1} übernehmen">
+      <div class="b"><input type="text" data-imp-title="${i}" value="${esc(x.titel)}" aria-label="Titel">
+        <details><summary>${esc(x.text.replace(/\s+/g,' ').slice(0,90))}${x.text.length>90?' …':''}</summary><div class="txt">${esc(x.text)}</div></details>
+        <div class="m"><span>${nl} ${nl===1?'Zeile':'Zeilen'}</span>${x.dup?'<span class="pill gold">Titel schon vorhanden</span>':''}
+          ${i<it.length-1?`<button type="button" class="linkbtn" data-act="imp-merge" data-i="${i}">mit nächstem zusammenfügen</button>`:''}</div>
+      </div></div>`;}).join('')}</div>
+    <div class="two">
+      <div class="field"><label for="imp-quelle">Quelle für alle</label><input type="text" id="imp-quelle" value="${esc(imp.quelle)}" placeholder="z. B. Gotteslob, eigenes Heft"></div>
+      <div class="field"><label for="imp-tags">Schlagwörter für alle</label><input type="text" id="imp-tags" value="${esc(imp.tags)}" placeholder="mit Komma trennen"></div>
+    </div></div>`;
+}
+function mergeImport(i){
+  const a=imp.items[i],b=imp.items[i+1];if(!a||!b)return;
+  a.text=a.text+'\n\n'+(b.titel&&!b.text.startsWith(b.titel)&&b.titel!==autoTitle(b.text)?b.titel+'\n':'')+b.text;a.on=a.on||b.on;
+  imp.items.splice(i+1,1);drawImpPreview();
+}
+async function saveImport(){
+  const q=($('#imp-quelle')||{}).value||'',tg=splitList(($('#imp-tags')||{}).value||'');
+  const now=new Date().toISOString();
+  const rows=imp.items.filter(x=>x.on&&x.text.trim()).map(x=>({coll:C.gebet,id:uid(),data:{titel:x.titel.trim()||autoTitle(x.text),text:x.text.trim(),quelle:q.trim(),favorit:false,tags:tg,geaendert:now}}));
+  if(!rows.length)return;
+  const btn=$('#imp-save');if(btn){btn.disabled=true;btn.textContent='Speichere …';}
+  try{await store.putMany(rows);}
+  catch(e){setBanner('Import fehlgeschlagen ('+((e&&e.message)||'Fehler')+'). Prüfe die Internetverbindung.');drawImpPreview();return;}
+  rows.forEach(r=>upsertLocal(gebete,{id:r.id,...r.data}));
+  closeSheet();setView('gebete');toast(`${rows.length} ${rows.length===1?'Gebet':'Gebete'} importiert`);
+}
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.impTitle!==undefined){const x=imp.items[Number(t.dataset.impTitle)];if(x)x.titel=t.value;}
+  if(t.id==='imp-quelle')imp.quelle=t.value;
+  if(t.id==='imp-tags')imp.tags=t.value;
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(t.dataset.impOn===undefined)return;
+  const x=imp.items[Number(t.dataset.impOn)];if(x){x.on=t.checked;t.closest('.imp-item').classList.toggle('off',!t.checked);}
+  const n=imp.items.filter(y=>y.on).length,btn=$('#imp-save');if(btn){btn.disabled=!n;btn.textContent=n?`${n} ${n===1?'Gebet':'Gebete'} speichern`:'Speichern';}
+});
+function appendImportText(txt){
+  const ta=$('#imp-raw');if(!ta)return;
+  ta.value=ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n\n'+txt:txt;imp.raw=ta.value;reparseImport();
+}
+$('#impText').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;const st=$('#imp-status');
+  if(/\.(docx?|pdf|odt|pages)$/i.test(f.name)){if(st)st.textContent='Word- und PDF-Dateien kann die App nicht direkt lesen. Öffne die Datei, kopiere den Text und füge ihn oben ein.';return;}
+  try{const txt=await f.text();appendImportText(txt.replace(/^﻿/,''));if(st)st.textContent=`„${f.name}“ eingelesen.`;}
+  catch(err){if(st)st.textContent='Datei konnte nicht gelesen werden.';}
+});
+$('#scanMulti').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const st=$('#imp-status'),say=m=>{if(st)st.textContent=m;};
+  const btn=document.querySelector('[data-act="imp-scan"]');if(btn)btn.disabled=true;
+  try{
+    const {texts,low}=await ocrFiles(files,say);
+    const got=texts.filter(Boolean);
+    if(!got.length){say('Kein Text erkannt. Tipp: Seite gerade, hell und formatfüllend fotografieren.');return;}
+    appendImportText(got.join('\n\n'));
+    say(`${got.length} ${got.length===1?'Foto':'Fotos'} erkannt.${low?' Die Erkennung war teilweise unsicher, bitte den Text prüfen.':' Bitte den Text kurz prüfen.'}${files.length>1?' Geht ein Gebet über mehrere Seiten, nutze „mit nächstem zusammenfügen“.':''}`);
+  }catch(err){say(err.message||String(err));}
+  finally{const b=document.querySelector('[data-act="imp-scan"]');if(b)b.disabled=false;}
+});
 
 /* ======================= Export / Import ======================= */
 function exportData(){
